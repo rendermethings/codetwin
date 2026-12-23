@@ -10,7 +10,9 @@ CodeTwin uses Ollama for local answers and can fall back to OpenAI. It also has 
 
 ## Demo
 
-Run the commands below from the repository root after `bash setup.sh`. They use fixed mock data for the example `acme/notes-service` repository, so no model or API key is needed.
+![CodeTwin terminal demo showing mock index, a cited mentor walkthrough, and scaffold Git commands](docs/demo.png)
+
+The screenshot shows a shortened mock run. Run the commands below from the repository root after `bash setup.sh`. They use fixed mock data for the example `acme/notes-service` repository, so no model or API key is needed.
 
 ### 1. Index a repository
 
@@ -297,6 +299,8 @@ The CLI (`src/index.ts`) uses Commander for arguments, the shared logger for out
 ├── README.md
 ├── setup.sh
 ├── vitest.config.ts
+├── docs
+│   └── demo.png
 ├── src
 │   ├── index.ts
 │   ├── agents
