@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeTwin — Understand any codebase before you change it</title>
+  <meta name="description" content="CodeTwin is a local-first CLI that indexes a repository, answers questions with file and line citations, and drafts a feature change with copy-ready Git commands.">
+  <meta name="theme-color" content="#070d17">
+  <link rel="canonical" href="https://rendermethings.github.io/codetwin/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CodeTwin — Understand any codebase before you change it">
+  <meta property="og:description" content="Local-first CLI for codebase onboarding, cited answers, and safe feature scaffolding. Try the mock demo with no model or API key.">
+  <meta property="og:url" content="https://rendermethings.github.io/codetwin/">
+  <meta property="og:image" content="https://rendermethings.github.io/codetwin/demo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1626'/%3E%3Cpath d='M9 11l6 5-6 5M17 21h6' fill='none' stroke='%237ee787' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070d17;
+      --panel: #0c1524;
+      --panel-soft: rgba(18, 30, 49, 0.78);
+      --border: #22324a;
+      --border-soft: rgba(148, 163, 184, 0.14);
+      --text: #e6edf3;
+      --soft: #b3c1d3;
+      --muted: #8192a8;
+      --cyan: #79c0ff;
+      --green: #7ee787;
+      --yellow: #f2cc60;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 88px;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      line-height: 1.6;
+      color: var(--text);
+      background:
+        radial-gradient(900px 480px at 78% -8%, rgba(56, 189, 248, 0.15), transparent 65%),
+        radial-gradient(700px 420px at 5% 22%, rgba(126, 231, 135, 0.08), transparent 65%),
+        var(--bg);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    a {
+      color: var(--cyan);
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: #a5d6ff;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    .skip-link {
+      position: absolute;
+      top: -60px;
+      left: 16px;
+      z-index: 100;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--green);
+      color: #061019;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    .wrap {
+      width: min(1120px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 13, 23, 0.82);
+      border-bottom: 1px solid var(--border-soft);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 68px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      text-decoration: none;
+    }
+
+    .brand:hover {
+      color: var(--text);
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--green);
+      color: #061019;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.9rem;
+    }
+
+    .nav-links a {
+      color: var(--soft);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-links .nav-github {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .nav-links .nav-github:hover {
+      border-color: #3b5577;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 48px;
+      align-items: center;
+      padding: 76px 0 78px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 18px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.01em;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 14px rgba(126, 231, 135, 0.7);
+      flex: none;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: clamp(2.3rem, 4.2vw, 3.6rem);
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.045em;
+    }
+
+    .grad {
+      background: linear-gradient(100deg, var(--cyan) 0%, var(--green) 58%, var(--yellow) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .lede {
+      max-width: 56ch;
+      margin: 0 0 28px;
+      color: var(--soft);
+      font-size: clamp(1.02rem, 1.4vw, 1.15rem);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 650;
+      text-decoration: none;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--green);
+      color: #061019;
+      box-shadow: 0 10px 30px rgba(126, 231, 135, 0.18);
+    }
+
+    .btn-primary:hover {
+      background: #a3f0aa;
+      color: #061019;
+    }
+
+    .btn-secondary {
+      border-color: var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: #3b5577;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .assurances {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    .assurances li::before {
+      content: "✓";
+      margin-right: 7px;
+      color: var(--green);
+    }
+
+    .terminal-shot {
+      margin: 0;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #0b121f;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(121, 192, 255, 0.12);
+    }
+
+    .terminal-shot a {
+      display: block;
+    }
+
+    .terminal-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .terminal-caption {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .section {
+      padding: 10px 0 82px;
+    }
+
+    .section-heading {
+      max-width: 700px;
+      margin-bottom: 28px;
+    }
+
+    .section-heading .eyebrow {
+      margin-bottom: 12px;
+      color: var(--cyan);
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.7rem, 3vw, 2.35rem);
+      font-weight: 750;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--soft);
+      font-size: 1rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 26px 24px 24px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--panel-soft), rgba(11, 19, 32, 0.86));
+    }
+
+    .step {
+      margin: 0;
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .card p {
+      flex: 1;
+      margin: 0;
+      color: var(--soft);
+      font-size: 0.94rem;
+    }
+
+    .cmd {
+      display: block;
+      margin-top: 8px;
+      padding: 9px 11px;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      background: rgba(7, 13, 23, 0.8);
+      color: #dbe7f5;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+
+    .quickstart {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 40px;
+      align-items: center;
+      padding: 36px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background:
+        radial-gradient(500px 260px at 90% 0%, rgba(121, 192, 255, 0.1), transparent 70%),
+        linear-gradient(180deg, rgba(15, 25, 42, 0.92), rgba(9, 16, 28, 0.92));
+    }
+
+    .quickstart .eyebrow {
+      margin-bottom: 12px;
+    }
+
+    .checks {
+      display: grid;
+      gap: 12px;
+      margin: 24px 0 22px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checks li {
+      position: relative;
+      padding-left: 24px;
+      color: var(--soft);
+      font-size: 0.94rem;
+    }
+
+    .checks li::before {
+      content: "";
+      position: absolute;
+      top: 0.48em;
+      left: 2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(126, 231, 135, 0.5);
+    }
+
+    .checks strong {
+      color: var(--text);
+    }
+
+    .checks code {
+      padding: 1px 5px;
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 0.85em;
+    }
+
+    .more {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .code-card {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #0a1220;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(18, 29, 47, 0.9);
+    }
+
+    .code-dots {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .code-dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ff5f57;
+    }
+
+    .code-dots i:nth-child(2) {
+      background: #febc2e;
+    }
+
+    .code-dots i:nth-child(3) {
+      background: #28c840;
+    }
+
+    .code-title {
+      flex: 1;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+
+    .copy-btn {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--soft);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: #3b5577;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .code-card pre {
+      margin: 0;
+      padding: 20px 20px 18px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #dbe7f5;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      line-height: 1.85;
+      tab-size: 2;
+    }
+
+    .code-card code {
+      font-family: inherit;
+    }
+
+    .code-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    .site-footer {
+      padding: 28px 0 38px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .footer-inner p {
+      margin: 0;
+    }
+
+    .footer-inner strong {
+      color: var(--soft);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+    }
+
+    .footer-links a {
+      color: var(--soft);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 960px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 38px;
+        padding: 48px 0 56px;
+      }
+
+      .hero-copy {
+        max-width: 680px;
+      }
+
+      .quickstart {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 28px;
+      }
+
+      .cards {
+        grid-template-columns: 1fr;
+      }
+
+      .section {
+        padding-bottom: 64px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .wrap {
+        width: min(1120px, calc(100% - 28px));
+      }
+
+      .nav {
+        min-height: 62px;
+      }
+
+      .nav-links {
+        gap: 12px;
+        font-size: 0.85rem;
+      }
+
+      .nav-links .hide-sm {
+        display: none;
+      }
+
+      .nav-links .nav-github {
+        padding: 6px 10px;
+      }
+
+      h1 {
+        font-size: clamp(2.1rem, 10.5vw, 2.8rem);
+      }
+
+      .assurances {
+        gap: 6px 14px;
+        font-size: 0.75rem;
+      }
+
+      .quickstart {
+        padding: 22px 18px;
+        border-radius: 18px;
+      }
+
+      .code-card pre {
+        padding: 16px;
+        font-size: 0.76rem;
+      }
+
+      .terminal-caption {
+        font-size: 0.74rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="CodeTwin home">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        CodeTwin
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="#how-it-works">How it works</a>
+        <a class="hide-sm" href="#demo">Demo</a>
+        <a href="#quickstart">Quick start</a>
+        <a class="nav-github" href="https://github.com/rendermethings/codetwin">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Local-first CLI · MIT license · Node 20+</p>
+        <h1>Understand any codebase <span class="grad">before you change it.</span></h1>
+        <p class="lede">CodeTwin indexes your repository, answers questions with exact file and line citations, and drafts a small feature change with copy-ready Git commands.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#quickstart">Try the mock demo</a>
+          <a class="btn btn-secondary" href="https://github.com/rendermethings/codetwin">View on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <ul class="assurances">
+          <li>Local index</li>
+          <li>Mock mode needs no API key</li>
+          <li>Never edits your files</li>
+        </ul>
+      </div>
+
+      <div class="hero-art" id="demo">
+        <figure class="terminal-shot">
+          <a href="demo.png" target="_blank" rel="noopener" aria-label="Open the full-size terminal screenshot">
+            <img src="demo.png" width="1240" height="860" alt="CodeTwin terminal demo showing a mock index, a mentor answer with file and line citations, and scaffold Git commands.">
+          </a>
+        </figure>
+        <p class="terminal-caption"><span class="dot" aria-hidden="true"></span> Shortened mock run · no model or index needed</p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="how-it-works">
+      <div class="section-heading">
+        <p class="eyebrow">Three commands</p>
+        <h2>From “where do I start?” to a safe first change.</h2>
+        <p class="sub">CodeTwin keeps the work grounded in your code and leaves the final edits to you.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card">
+          <p class="step">01 · INDEX</p>
+          <h3>Map the repository</h3>
+          <p>Builds a local vector index of your code and docs. It skips dependencies, binaries, lockfiles, and common secret files.</p>
+          <code class="cmd">codetwin index .</code>
+        </article>
+
+        <article class="card">
+          <p class="step">02 · ASK</p>
+          <h3>Ask with citations</h3>
+          <p>Answers questions from the indexed code and lists its sources with exact file paths and line ranges, such as <code>src/notes.ts:22-41</code>.</p>
+          <code class="cmd">codetwin ask "How does this start?"</code>
+        </article>
+
+        <article class="card">
+          <p class="step">03 · SCAFFOLD</p>
+          <h3>Draft a safe change</h3>
+          <p>Proposes a branch name, reviewable file snippets, and Git commands. It never writes files or runs Git for you.</p>
+          <code class="cmd">codetwin scaffold "Add search"</code>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="quickstart">
+      <div class="quickstart">
+        <div class="quickstart-copy">
+          <p class="eyebrow">Quick start</p>
+          <h2>See it run in under a minute.</h2>
+          <p class="sub">You need Node.js 20 or newer. The mock demo needs no model, no API key, and no index.</p>
+          <ul class="checks">
+            <li><strong>Local by default.</strong> Chunks and vectors stay in <code>.codetwin/</code> on your machine.</li>
+            <li><strong>Local or remote answers.</strong> Uses Ollama when available, with an optional OpenAI fallback.</li>
+            <li><strong>Your files stay yours.</strong> Scaffold checks paths and content, then shows commands for you to review and run.</li>
+          </ul>
+          <p class="more">Ready for your own repo? <a href="https://github.com/rendermethings/codetwin#quick-start">Read the full setup guide <span aria-hidden="true">↗</span></a></p>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="code-title">Terminal</span>
+            <button class="copy-btn" type="button" data-copy-quickstart aria-live="polite">Copy</button>
+          </div>
+          <pre><code id="quickstart-code">git clone https://github.com/rendermethings/codetwin.git
+cd codetwin
+bash setup.sh
+node dist/index.js index --mock
+node dist/index.js ask --mock
+node dist/index.js scaffold "Add a search method" --mock</code></pre>
+          <div class="code-foot">Mock mode works offline. No API key or index is needed.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>CodeTwin</strong> · Local-first codebase onboarding, cited answers, and feature scaffolding.</p>
+      <div class="footer-links">
+        <a href="https://github.com/rendermethings/codetwin">GitHub</a>
+        <a href="https://github.com/rendermethings/codetwin#demo">README demo</a>
+        <a href="https://github.com/rendermethings/codetwin/blob/main/LICENSE">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const copyButton = document.querySelector('[data-copy-quickstart]');
+    if (copyButton) {
+      const code = document.getElementById('quickstart-code');
+      const originalLabel = copyButton.textContent;
+      let resetTimer;
+
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent.trim());
+          copyButton.textContent = 'Copied!';
+        } catch (error) {
+          copyButton.textContent = 'Select the text';
+        }
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          copyButton.textContent = originalLabel;
+        }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -8,6 +8,8 @@ CodeTwin is a local-first CLI helper for learning a codebase. It helps a new con
 
 CodeTwin uses Ollama for local answers and can fall back to OpenAI. It also has a full **mock mode** that needs no model, no API key, and no index. You can try the whole interface immediately.
 
+[Visit the CodeTwin landing page](https://rendermethings.github.io/codetwin/).
+
 ## Demo
 
 ![CodeTwin terminal demo showing mock index, a cited mentor walkthrough, and scaffold Git commands](docs/demo.png)
@@ -300,7 +302,9 @@ The CLI (`src/index.ts`) uses Commander for arguments, the shared logger for out
 ├── setup.sh
 ├── vitest.config.ts
 ├── docs
-│   └── demo.png
+│   ├── .nojekyll
+│   ├── demo.png
+│   └── index.html
 ├── src
 │   ├── index.ts
 │   ├── agents
