@@ -8,6 +8,95 @@ CodeTwin is a local-first CLI helper for learning a codebase. It helps a new con
 
 CodeTwin uses Ollama for local answers and can fall back to OpenAI. It also has a full **mock mode** that needs no model, no API key, and no index. You can try the whole interface immediately.
 
+## Demo
+
+Run the commands below from the repository root after `bash setup.sh`. They use fixed mock data for the example `acme/notes-service` repository, so no model or API key is needed.
+
+### 1. Index a repository
+
+```bash
+$ node dist/index.js index --mock
+CodeTwin · Index (mock)
+• Mode: mock (hardcoded example; no files were read or written)
+• Repository: repository
+• Source: .
+• Files indexed: 8
+• Chunks created: 48
+• Vector store: vectra (mock: no index was written)
+• Embedding model: mock-embeddings (384 dimensions)
+
+Example files
+• package.json: json · 3 chunks
+• README.md: markdown · 4 chunks
+• src/index.ts: typescript · 7 chunks
+• src/notes.ts: typescript · 9 chunks
+...
+```
+
+### 2. Ask how the code works
+
+```bash
+$ node dist/index.js ask --mock
+CodeTwin · Mentor (mock)
+• Mode: mock (hardcoded example)
+• Repository: acme/notes-service
+• Question: How does a note get created and saved?
+• Confidence: 93%
+
+How a note is created and saved
+...
+1. Trace the HTTP entry point
+   A POST request to /notes is handled in registerNoteRoutes. ...
+   Source: src/routes/notes.ts:12-27 (registerNoteRoutes)
+
+2. Validate and create the note
+   NoteStore.create trims the title and throws a ValidationError ...
+   Source: src/notes.ts:22-41 (NoteStore.create)
+...
+Sources
+• src/routes/notes.ts:12-27: registerNoteRoutes — HTTP entry point that accepts requests to create a note.
+• src/notes.ts:22-41: NoteStore.create — Validation and creation logic for a new note.
+• src/storage.ts:12-27: FileStorage.save — Persistence step called after a note is created.
+• tests/notes.test.ts:5-12: creates and lists notes — Test that pins the expected trimming and listing behavior.
+
+Follow-up questions
+• Where is validation handled for empty titles?
+• How do I add a search method to NoteStore?
+• Which tests cover note creation?
+```
+
+### 3. Draft a feature change
+
+```bash
+$ node dist/index.js scaffold "Add a search method" --mock
+CodeTwin · Scaffold (mock)
+• Mode: mock (hardcoded example; nothing was written)
+• Feature: Add a search method
+• Branch: codetwin/mock-add-a-search-method
+• Confidence: 90%
+
+Add keyword search to NoteStore
+...
+Proposed files
+
+1. src/notes.ts [modify] (typescript)
+   Add a search(query) method that matches titles and bodies without caring about case.
+...
+Git commands
+Review the snippets first. CodeTwin did not write files or run these commands.
+
+1. Create a feature branch
+   $ git checkout -b codetwin/mock-add-a-search-method
+2. Stage the generated files
+   $ git add src/notes.ts tests/notes.test.ts
+3. Commit the change
+   $ git commit -m "feat: add keyword search to NoteStore"
+4. Run the tests
+   $ npm test
+```
+
+The output above is shortened with `...`. Run the commands to see the full steps, code snippets, and source list. The demo is mock data. To use your own repository, see [Quick start](#quick-start) and [Using Ollama for local answers](#using-ollama-for-local-answers).
+
 ## Requirements
 
 - Node.js 20 or newer, with npm.
